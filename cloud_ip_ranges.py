@@ -5,6 +5,7 @@ import requests
 from netaddr import IPNetwork, IPAddress
 from lxml import html
 import csv
+import re
 import coloredlogs
 import logging
 
@@ -32,11 +33,12 @@ def match_azure(target_ip):
     matched = False
     try:
         logger.info('Checking for Azure')
-        azure_url = 'https://www.microsoft.com/en-us/download/confirmation.aspx?id=56519'
+        azure_url = 'https://www.microsoft.com/en-us/download/details.aspx?id=56519'
         page = requests.get(azure_url)
-        tree = html.fromstring(page.content)
-        download_url = tree.xpath("//a[contains(@class, 'failoverLink') and "
-                                  "contains(@href,'download.microsoft.com/download/')]/@href")[0]
+        # Modified by SyberArmour (Dec 2026): Microsoft's download page no longer has the
+        # 'failoverLink' anchor, so find the ServiceTags_Public JSON link in the page text.
+        links = re.findall(r'https://download\.microsoft\.com/download/[^"\']+?ServiceTags_Public_\d+\.json', page.text)
+        download_url = sorted(set(links))[-1]
 
         azure_ips = requests.get(download_url, allow_redirects=True).json()
 
